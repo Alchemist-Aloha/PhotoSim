@@ -32,9 +32,7 @@ import 'workspace_navigation.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('terrain tags align in both directions without moving the camera', (
-    tester,
-  ) async {
+  testWidgets('terrain tags sync without moving the camera', (tester) async {
     tester.testTextInput.register();
     addTearDown(tester.testTextInput.unregister);
     final directory = await Directory.systemTemp.createTemp('photosim-tags-');
@@ -106,9 +104,9 @@ void main() {
     Future<void> screenshot(String name) async {
       const dir = String.fromEnvironment('TAG_SCREENSHOT_DIR');
       if (dir.isEmpty) return;
-      final image = await (capture.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary)
-          .toImage();
+      final boundary =
+          capture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
       try {
         final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
         await File('$dir/$name.png').writeAsBytes(data.buffer.asUint8List());
@@ -169,10 +167,12 @@ void main() {
     expect(find.textContaining('No terrain here'), findsOneWidget);
     expect(find.text('Name terrain tag'), findsNothing);
     expect(find.byTooltip('Cancel tag placement'), findsOneWidget);
-    await tester.tap(find.descendant(
-      of: find.byType(MaterialBanner),
-      matching: find.byType(CloseButton),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(MaterialBanner),
+        matching: find.byType(CloseButton),
+      ),
+    );
 
     await openWorkspace(tester, 'Map');
     expect(find.byTooltip('Add tag'), findsOneWidget);

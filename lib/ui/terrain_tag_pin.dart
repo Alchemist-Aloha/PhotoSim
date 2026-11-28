@@ -51,7 +51,10 @@ class TerrainTagPin extends StatelessWidget {
                 child: InkWell(
                   onTap: onTap,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     child: pin,
                   ),
                 ),

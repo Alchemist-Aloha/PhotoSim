@@ -168,16 +168,18 @@ class SavedPlan {
           focusDistance: (json['focusDistance'] as num?)?.toDouble() ?? 1000,
           tags: tags == null
               ? const TerrainTags.empty()
-              : TerrainTags(tags.map((value) {
-                  final tag = value as Map<String, Object?>;
-                  return (
-                    name: tag['name'] as String,
-                    location: LatLng(
-                      (tag['latitude'] as num).toDouble(),
-                      (tag['longitude'] as num).toDouble(),
-                    ),
-                  );
-                })),
+              : TerrainTags(
+                  tags.map((value) {
+                    final tag = value as Map<String, Object?>;
+                    return (
+                      name: tag['name'] as String,
+                      location: LatLng(
+                        (tag['latitude'] as num).toDouble(),
+                        (tag['longitude'] as num).toDouble(),
+                      ),
+                    );
+                  }),
+                ),
         ),
       );
     } on Object {

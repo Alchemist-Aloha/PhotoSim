@@ -94,7 +94,10 @@ double approximateTerrainLoadingRadius(SimulationState state) {
   );
 }
 
-List<LatLng> terrainLoadingCircle(SimulationState state, {double? radiusMeters}) {
+List<LatLng> terrainLoadingCircle(
+  SimulationState state, {
+  double? radiusMeters,
+}) {
   final radius = radiusMeters ?? approximateTerrainLoadingRadius(state);
   final points = List.generate(96, (i) {
     final point = destination(state.location, i * 360 / 96, radius);

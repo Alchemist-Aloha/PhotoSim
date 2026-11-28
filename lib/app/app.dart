@@ -673,7 +673,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       context: context,
       builder: (context) {
         void save() {
-          if (form.currentState!.validate()) Navigator.pop(context, name.trim());
+          if (form.currentState!.validate()) {
+            Navigator.pop(context, name.trim());
+          }
         }
 
         return AlertDialog(
@@ -690,7 +692,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
               validator: (value) {
                 final text = value?.trim() ?? '';
                 if (text.isEmpty) return 'Enter a tag name';
-                if (text.length > TerrainTags.maxNameLength) return 'Tag name is too long';
+                if (text.length > TerrainTags.maxNameLength) {
+                  return 'Tag name is too long';
+                }
                 return null;
               },
             ),
@@ -707,10 +711,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     );
     if (!mounted || result == null) return;
     if (fromPreview) mapCenter = location;
-    update(state.copyWith(tags: TerrainTags([
-      ...state.tags,
-      (name: result, location: location),
-    ])));
+    update(
+      state.copyWith(
+        tags: TerrainTags([...state.tags, (name: result, location: location)]),
+      ),
+    );
   }
 
   Future<void> showTag(TerrainTag tag) async {
@@ -1326,7 +1331,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   ),
                   Text(
                     placingTag
-                        ? (workspace == Workspace.map ? 'Tap map' : 'Tap terrain')
+                        ? (workspace == Workspace.map
+                              ? 'Tap map'
+                              : 'Tap terrain')
                         : hasUnsavedChanges
                         ? 'Unsaved changes'
                         : currentPlanName == null

@@ -116,8 +116,8 @@ void main() {
       final label = find.text('≈30.0 km');
       expect(label, findsOneWidget);
       expect(
-        (tester.getCenter(label) -
-                tester.getCenter(find.byType(FlutterMap))).distance,
+        (tester.getCenter(label) - tester.getCenter(find.byType(FlutterMap)))
+            .distance,
         lessThan(1),
       );
       controller.move(state.location, 14);

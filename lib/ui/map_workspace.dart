@@ -286,7 +286,8 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                     alignment: Alignment.topCenter,
                     child: TerrainTagPin(
                       tag.name,
-                      onTap: widget.onTagPlaced == null &&
+                      onTap:
+                          widget.onTagPlaced == null &&
                               widget.onTagSelected != null
                           ? () => widget.onTagSelected!(tag)
                           : null,

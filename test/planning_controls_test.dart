@@ -9,7 +9,10 @@ import 'package:photosim/ui/camera_inspector.dart';
 import 'package:photosim/ui/numeric_setting_field.dart';
 
 void main() {
-  Future<void> openApp(WidgetTester tester, {SessionStore? sessionStore}) async {
+  Future<void> openApp(
+    WidgetTester tester, {
+    SessionStore? sessionStore,
+  }) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

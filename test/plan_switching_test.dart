@@ -211,7 +211,7 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(1600, 960)]) {
     testWidgets(
-      'plan listing errors are visible and preserve edits at $size',
+      'plan listing errors stay visible without losing unsaved camera edits at $size',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;

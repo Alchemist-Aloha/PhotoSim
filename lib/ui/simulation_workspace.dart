@@ -1306,7 +1306,9 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
         ?..removeWorkspaceFeedback()
         ..showWorkspaceFeedback(
           const SnackBar(
-            content: Text('No terrain here. Tap loaded ground to place the tag.'),
+            content: Text(
+              'No terrain here. Tap loaded ground to place the tag.',
+            ),
           ),
         );
     }
@@ -1589,27 +1591,25 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
                                         child: ValueListenableBuilder<bool>(
                                           valueListenable: renderActive,
                                           builder:
-                                              (
-                                                context,
-                                                activeRefresh,
-                                                _,
-                                              ) => TickerMode(
-                                                // A draw-rate cap leaves the vsync ticker running even when nothing changes.
-                                                enabled:
-                                                    exporting ||
-                                                    activeRefresh ||
-                                                    animating,
-                                                child: scene.SceneView(
-                                                  active,
-                                                  maxFrameRate:
-                                                      activeRefresh || exporting
-                                                      ? null
-                                                      : 24,
-                                                  onTick: (_, _) =>
-                                                      animateScene(),
-                                                  camera: camera,
-                                                ),
-                                              ),
+                                              (context, activeRefresh, _) =>
+                                                  TickerMode(
+                                                    // A draw-rate cap leaves the vsync ticker running even when nothing changes.
+                                                    enabled:
+                                                        exporting ||
+                                                        activeRefresh ||
+                                                        animating,
+                                                    child: scene.SceneView(
+                                                      active,
+                                                      maxFrameRate:
+                                                          activeRefresh ||
+                                                              exporting
+                                                          ? null
+                                                          : 24,
+                                                      onTick: (_, _) =>
+                                                          animateScene(),
+                                                      camera: camera,
+                                                    ),
+                                                  ),
                                         ),
                                       ),
                                     ),
@@ -1627,7 +1627,8 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
                             if (terrainFrame != null && state.tags.isNotEmpty)
                               ...tagPins(
                                 viewport,
-                                camera.getViewTransform(viewport) * transform,
+                                camera.getViewTransform(viewport)
+                                  ..multiply(transform),
                                 terrainFrame,
                               ),
                           ],

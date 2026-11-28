@@ -1,5 +1,20 @@
 # Release notes
 
+## 1.6.0
+
+Mark scouting locations in either view and keep more of the map visible.
+
+- **Terrain tags:** Use **Add tag** to name a point on the map or on loaded
+  terrain in **3D Preview**. Map tags appear in 3D when their terrain is loaded
+  and in frame. Tags placed in 3D center the map on that spot when you switch
+  back, without moving the camera. Tags are saved with the plan and stay out of
+  PNG exports.
+- **Less map clutter:** Place search collapses to one button when you leave it.
+  Instructions are available from the **Map guide** instead of covering the
+  map. The approximate terrain loading range is labeled on the dashed circle.
+- **No camera-move pop-up:** The Undo panel and action are gone. Camera position
+  and direction still save automatically with the current session.
+
 ## 1.5.0
 
 Faster workspace switching, smoother playback and a round of usability fixes.
