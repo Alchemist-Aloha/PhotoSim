@@ -5,6 +5,7 @@ import 'package:image/image.dart' as image;
 import 'package:latlong2/latlong.dart';
 import 'package:photosim/core/terrain_geo.dart';
 import 'package:photosim/data/terrain/terrain_patch.dart';
+import 'package:vector_math/vector_math_64.dart' show Ray;
 
 import 'terrain_fixture.dart';
 
@@ -32,6 +33,17 @@ void main() {
     );
     final peakPatch = buildTerrainPatch(peak, id, origin, 2);
     expect(peakPatch.groundElevationAt(valley), closeTo(1000, 1e-4));
+    expect(peakPatch.surfaceElevationAt(valley), lessThan(1));
+    final frame = LocalFrame(origin);
+    final start = frame.project(valley, 2000);
+    final direction = frame.project(valley, 1999) - start;
+    final ray = Ray.originDirection(start, direction);
+    expect(peakPatch.intersectSurface(ray, 1900), isNull);
+    final distance = peakPatch.intersectSurface(ray, 2100)!;
+    expect(distance, closeTo(2000, 1));
+    final picked = frame.locationOf(ray.at(distance));
+    expect(picked.latitude, closeTo(valley.latitude, 1e-8));
+    expect(picked.longitude, closeTo(valley.longitude, 1e-8));
     final ramp = HeightField(
       Float32List.fromList([
         for (var y = 0; y < 5; y++) ...[0, 250, 500, 750, 1000],

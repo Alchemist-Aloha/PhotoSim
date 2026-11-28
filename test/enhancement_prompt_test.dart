@@ -22,11 +22,13 @@ void main() {
           jsonDecode(text.substring(text.indexOf('{'))) as Map<String, dynamic>;
       final composition = SavedPlan('Snapshot', state).toJson()
         ..remove('version')
-        ..remove('name');
+        ..remove('name')
+        ..remove('tags');
       for (final field in composition.entries) {
         expect(metadata[field.key], field.value, reason: field.key);
       }
       expect(metadata['timestamp'], '2026-06-16T05:00:00.000Z');
+      expect(metadata, isNot(contains('tags')));
       expect(metadata['estimatedLocalTime'], contains('2026-06-16T15:00:00'));
       expect(metadata['estimatedTimeZone'], 'Australia/Sydney');
       expect(metadata['groundElevationMeters'], 900);

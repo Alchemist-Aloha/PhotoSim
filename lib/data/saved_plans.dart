@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:latlong2/latlong.dart';
+
 import '../core/atmosphere.dart';
 import '../models/simulation_state.dart';
+import '../models/terrain_tags.dart';
 
 class SavedPlan {
   SavedPlan(this.name, this.state, {this.file}) {
@@ -65,6 +68,15 @@ class SavedPlan {
     'depthOfField': state.depthOfField,
     'aperture': state.aperture,
     'focusDistance': state.focusDistance,
+    if (state.tags.isNotEmpty)
+      'tags': [
+        for (final tag in state.tags)
+          {
+            'name': tag.name,
+            'latitude': tag.location.latitude,
+            'longitude': tag.location.longitude,
+          },
+      ],
   };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -86,6 +98,7 @@ class SavedPlan {
         throw const FormatException('Plan timestamp must be canonical UTC');
       }
       double number(String key) => (json[key] as num).toDouble();
+      final tags = json['tags'] as List<Object?>?;
       return SavedPlan(
         json['name'] as String,
         SimulationState(
@@ -153,6 +166,18 @@ class SavedPlan {
           depthOfField: json['depthOfField'] as bool? ?? false,
           aperture: (json['aperture'] as num?)?.toDouble() ?? 8,
           focusDistance: (json['focusDistance'] as num?)?.toDouble() ?? 1000,
+          tags: tags == null
+              ? const TerrainTags.empty()
+              : TerrainTags(tags.map((value) {
+                  final tag = value as Map<String, Object?>;
+                  return (
+                    name: tag['name'] as String,
+                    location: LatLng(
+                      (tag['latitude'] as num).toDouble(),
+                      (tag['longitude'] as num).toDouble(),
+                    ),
+                  );
+                })),
         ),
       );
     } on Object {

@@ -159,9 +159,56 @@ class TerrainPatch {
   final LatLng origin;
   final List<double> us, vs;
 
+  int get _surfaceIndexCount => (us.length - 1) * (vs.length - 1) * 6;
+
+  late final Aabb3 _surfaceBounds = _computeSurfaceBounds();
+  Aabb3 _computeSurfaceBounds() {
+    final bounds = Aabb3.minMax(
+      Vector3.all(double.infinity),
+      Vector3.all(double.negativeInfinity),
+    );
+    final point = Vector3.zero();
+    for (var i = 0; i < us.length * vs.length * 3; i += 3) {
+      point.setValues(positions[i], positions[i + 1], positions[i + 2]);
+      Vector3.min(bounds.min, point, bounds.min);
+      Vector3.max(bounds.max, point, bounds.max);
+    }
+    return bounds;
+  }
+
+  /// Nearest hit on the rendered ground, excluding the artificial seam skirts.
+  double? intersectSurface(Ray ray, double limit) {
+    final entry = ray.intersectsWithAabb3(_surfaceBounds);
+    if (entry == null || entry > limit) return null;
+
+    final triangle = Triangle();
+    void readVertex(Vector3 vertex, int i) {
+      final j = indices[i] * 3;
+      vertex.setValues(positions[j], positions[j + 1], positions[j + 2]);
+    }
+
+    double? nearest;
+    final end = _surfaceIndexCount;
+    for (var i = 0; i < end; i += 3) {
+      readVertex(triangle.point0, i);
+      readVertex(triangle.point1, i + 1);
+      readVertex(triangle.point2, i + 2);
+      final hit = ray.intersectsWithTriangle(triangle);
+      if (hit != null && hit >= 0 && hit <= (nearest ?? limit)) nearest = hit;
+    }
+    return nearest;
+  }
+
   /// Conservative ground: source raster or the actual rendered surface, whichever is higher.
   /// Skirts are excluded. Missing coverage must pause navigation, not guess a height.
-  double? groundElevationAt(LatLng location) {
+  double? groundElevationAt(LatLng location) =>
+      _elevationAt(location, conservative: true);
+
+  /// Height of the triangles, without adding peaks from the source raster.
+  double? surfaceElevationAt(LatLng location) =>
+      _elevationAt(location, conservative: false);
+
+  double? _elevationAt(LatLng location, {required bool conservative}) {
     final uv = id.uv(location);
     if (uv.x < -1e-9 || uv.x > 1 + 1e-9 || uv.y < -1e-9 || uv.y > 1 + 1e-9) {
       return null;
@@ -181,8 +228,9 @@ class TerrainPatch {
       positions[index * 3 + 2],
     );
     double? edgeHeight;
-    double grounded(double height) =>
-        math.max(field.sample(uv.x, uv.y), height).clamp(-12000.0, 10000.0);
+    double elevation(double height) => conservative
+        ? math.max(field.sample(uv.x, uv.y), height).clamp(-12000.0, 10000.0)
+        : height;
     // Adjacent cells cover float32 edge rounding and geographic-to-planar interpolation.
     for (
       var y = math.max(0, row - 1);
@@ -208,7 +256,7 @@ class TerrainPatch {
           final b = hit.cross(ac).dot(normal) / length2;
           final c = ab.cross(hit).dot(normal) / length2;
           if (b >= -1e-6 && c >= -1e-6 && b + c <= 1 + 1e-6) {
-            return grounded(height);
+            return elevation(height);
           }
           // Float32 boundary vertices can lie just inside the true geographic tile edge.
           if (b >= -0.001 && c >= -0.001 && b + c <= 1.001) {
@@ -219,7 +267,7 @@ class TerrainPatch {
         }
       }
     }
-    return edgeHeight == null ? null : grounded(edgeHeight);
+    return edgeHeight == null ? null : elevation(edgeHeight);
   }
 }
 

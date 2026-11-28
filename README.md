@@ -80,8 +80,8 @@ maps, terrain, or imagery. Places you've already visited stay cached locally.
 
 ## Quick start
 
-1. **Find your spot.** On the **Map** tab, search for a town or landmark,
-   or just pan around. The map starts at Yosemite.
+1. **Find your spot.** On the **Map** tab, open **Search places** to find a town or
+   landmark, or just pan around. The map starts at Yosemite.
 2. **Place the camera.** Click or tap the map to drop it. Drag the camera marker to move it,
    and drag its green handle to aim.
 3. **Choose your lens.** Under **Optics**, pick a sensor and focal length. The map
@@ -96,6 +96,13 @@ maps, terrain, or imagery. Places you've already visited stay cached locally.
    render a PNG.
 
 Tip: turn on **Constellations** in the 3D preview if you want help reading the night sky.
+
+Use **Add tag** in the toolbar, then click or tap a point on the map or on
+loaded terrain in **3D Preview** and give it a name. Map tags appear in the
+preview when their terrain is loaded and in frame. Tags added in 3D center the
+map on that spot when you switch back. Tap a map tag to see its coordinates or
+remove it. Tags are saved with the plan and stay out of fullscreen preview and
+PNG exports.
 
 ## Good to know
 

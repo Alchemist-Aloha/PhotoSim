@@ -21,7 +21,8 @@ String enhancementPrompt(
   final metadata = {
     ...SavedPlan('Export snapshot', state).toJson()
       ..remove('version')
-      ..remove('name'),
+      ..remove('name')
+      ..remove('tags'),
     'groundElevationMeters': state.groundElevation,
     'cameraElevationMeters': state.cameraElevation,
     'estimatedLocalTime': clock.time?.toIso8601String(),

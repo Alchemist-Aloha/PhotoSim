@@ -15,6 +15,8 @@ class PlaceSearch extends StatefulWidget {
 
 class _PlaceSearchState extends State<PlaceSearch> {
   final query = TextEditingController();
+  final searchButtonFocus = FocusNode();
+  final queryFocus = FocusNode();
   final menu = MenuController();
   LocalHistoryEntry? menuHistory;
   late final client = widget.httpClient ?? http.Client();
@@ -22,13 +24,22 @@ class _PlaceSearchState extends State<PlaceSearch> {
   List<PlaceSearchResult> results = [];
   String? error;
   bool loading = false;
+  bool expanded = false;
 
   @override
   void dispose() {
     menuHistory?.remove();
     query.dispose();
+    searchButtonFocus.dispose();
+    queryFocus.dispose();
     if (widget.httpClient == null) client.close();
     super.dispose();
+  }
+
+  void collapse() {
+    menu.close();
+    setState(() => expanded = false);
+    searchButtonFocus.requestFocus();
   }
 
   Future<void> search() async {
@@ -55,7 +66,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
       });
       if (found.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && results.isNotEmpty) menu.open();
+          if (mounted && expanded && results.isNotEmpty) menu.open();
         });
       }
     } catch (_) {
@@ -71,7 +82,20 @@ class _PlaceSearchState extends State<PlaceSearch> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => expanded
+      ? buildSearch(context)
+      : FilledButton.tonalIcon(
+          focusNode: searchButtonFocus,
+          onPressed: () {
+            setState(() => expanded = true);
+            queryFocus.requestFocus();
+          },
+          icon: const Icon(Icons.search),
+          label: const Text('Search places'),
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        );
+
+  Widget buildSearch(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => MenuAnchor(
       controller: menu,
       onOpen: () {
@@ -96,6 +120,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
             onPressed: () {
               query.text = result.name;
               widget.onSelected(result);
+              collapse();
             },
             child: SizedBox(
               width: (constraints.maxWidth - 32).clamp(0, double.infinity),
@@ -124,6 +149,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
               Expanded(
                 child: TextField(
                   controller: query,
+                  focusNode: queryFocus,
                   readOnly: loading,
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => search(),
@@ -134,9 +160,14 @@ class _PlaceSearchState extends State<PlaceSearch> {
                       error = null;
                     });
                   },
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Town or place',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: 'Close place search',
+                      onPressed: collapse,
+                      icon: const Icon(Icons.close),
+                    ),
                   ),
                 ),
               ),

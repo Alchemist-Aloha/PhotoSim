@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:photosim/data/app_session.dart';
 import 'package:photosim/data/saved_plans.dart';
 import 'package:photosim/models/simulation_state.dart';
+import 'package:photosim/models/terrain_tags.dart';
 
 AppSession sessionFixture({
   String workspace = 'calendar',
@@ -50,6 +51,9 @@ AppSession sessionFixture({
     depthOfField: true,
     aperture: 2.8,
     focusDistance: 50,
+    tags: TerrainTags([
+      (name: 'First light', location: const LatLng(-33.87, 151.21)),
+    ]),
   );
   return AppSession(
     state: state,
@@ -79,6 +83,7 @@ void main() {
     expect(restored.encode(), original.encode());
     expect(restored.state.groundElevation, isNull);
     expect(restored.state.timestamp.isUtc, isTrue);
+    expect(restored.state.tags.single, original.state.tags.single);
     expect(restored.cleanComposition, original.cleanComposition);
     expect(
       SavedPlan('Composition', restored.state).encode(),

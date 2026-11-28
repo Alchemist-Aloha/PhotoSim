@@ -8,6 +8,7 @@ import '../core/atmosphere.dart';
 import '../core/geo.dart' show radians;
 import '../core/night_sky.dart';
 import '../core/planets.dart';
+import 'terrain_tags.dart';
 
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
@@ -159,6 +160,7 @@ class SimulationState {
     this.depthOfField = false,
     this.aperture = 8,
     this.focusDistance = 1000,
+    this.tags = const TerrainTags.empty(),
     DateTime? timestamp,
   }) : weatherVisibilityKm = weatherVisibilityKm ?? weather.visibilityKm,
        weatherLightTransmission =
@@ -298,6 +300,7 @@ class SimulationState {
       weatherLightTransmission != 1;
   final bool depthOfField;
   final double aperture, focusDistance;
+  final TerrainTags tags;
 
   /// Immutable per-state cache: reconstruction is expensive (nutation/precession).
   late final ObserverSkyFrame observerFrame = ObserverSkyFrame(
@@ -443,6 +446,7 @@ class SimulationState {
     bool? depthOfField,
     double? aperture,
     double? focusDistance,
+    TerrainTags? tags,
     DateTime? timestamp,
   }) {
     if ((pitch != null && !pitch.isFinite) ||
@@ -527,6 +531,7 @@ class SimulationState {
       depthOfField: depthOfField ?? this.depthOfField,
       aperture: aperture ?? this.aperture,
       focusDistance: focusDistance ?? this.focusDistance,
+      tags: tags ?? this.tags,
       timestamp: timestamp ?? this.timestamp,
     );
   }

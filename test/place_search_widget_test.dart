@@ -29,6 +29,11 @@ Future<void> settleSearch(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openSearch(WidgetTester tester) async {
+  await tester.tap(find.text('Search places'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('explicit search dropdown centers map without moving camera', (
     tester,
@@ -59,7 +64,23 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Search places'), findsOneWidget);
+    await openSearch(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+    await tester.enterText(find.byType(TextField), 'Cham');
+    await tester.tap(find.byTooltip('Close place search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await openSearch(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Cham',
+    );
     await tester.enterText(find.byType(TextField), 'Chamonix');
     await tester.pump(const Duration(seconds: 1));
     expect(calls, 0);
@@ -81,6 +102,9 @@ void main() {
           .center,
       viewCenter,
     );
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Search places'), findsOneWidget);
+    await openSearch(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'Chamonix-Mont-Blanc',
@@ -102,6 +126,7 @@ void main() {
     });
     addTearDown(client.close);
     await tester.pumpWidget(searchApp(client));
+    await openSearch(tester);
     await tester.tap(find.text('Search'));
     await tester.pump();
     expect(find.text('Enter a town or place to search.'), findsOneWidget);
@@ -150,6 +175,7 @@ void main() {
     });
     addTearDown(client.close);
     await tester.pumpWidget(searchApp(client));
+    await openSearch(tester);
     await tester.enterText(find.byType(TextField), 'Town');
     await tester.tap(find.text('Search'));
     await tester.pump();
@@ -170,6 +196,7 @@ void main() {
     final client = MockClient((_) => pending.future);
     addTearDown(client.close);
     await tester.pumpWidget(searchApp(client));
+    await openSearch(tester);
     await tester.enterText(find.byType(TextField), 'Town');
     await tester.tap(find.text('Search'));
     await tester.pump(const Duration(seconds: 11));
@@ -217,6 +244,7 @@ void main() {
           ),
         ),
       );
+      await openSearch(tester);
       await tester.enterText(find.byType(TextField), 'Town');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await settleSearch(tester);

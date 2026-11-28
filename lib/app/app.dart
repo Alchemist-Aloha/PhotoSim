@@ -20,6 +20,7 @@ import '../core/local_time.dart';
 import '../core/night_sky.dart';
 
 import '../models/simulation_state.dart';
+import '../models/terrain_tags.dart';
 import '../ui/camera_inspector.dart';
 import '../ui/settings_page.dart';
 import '../ui/map_workspace.dart';
@@ -141,6 +142,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   bool mapGuideDismissed = false;
   late final nightConditions = NightConditionsRepository(terrainClient);
   bool cleanPreview = false;
+  bool placingTag = false;
   RasterCache? rasterCache;
   String? cacheError;
   DateTime? calendarDate;
@@ -277,6 +279,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     setState(() {
       if (value) stopPlayback();
       cleanPreview = value;
+      if (value) placingTag = false;
     });
     try {
       if (Platform.isAndroid) {
@@ -546,6 +549,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             cleanComposition = composition;
             currentPlanName = selected.name;
             workspace = Workspace.map;
+            placingTag = false;
             calendarDate = null;
             mapCenter = null;
             mapZoom = 14;
@@ -665,6 +669,80 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     if (next.timestamp != state.timestamp) stopPlayback();
     state = next;
   });
+
+  Future<void> placeTag(LatLng location, {required bool fromPreview}) async {
+    setState(() => placingTag = false);
+    final form = GlobalKey<FormState>();
+    var name = '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        void save() {
+          if (form.currentState!.validate()) Navigator.pop(context, name.trim());
+        }
+
+        return AlertDialog(
+          title: const Text('Name terrain tag'),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Tag name'),
+              maxLength: TerrainTags.maxNameLength,
+              textInputAction: TextInputAction.done,
+              onChanged: (value) => name = value,
+              onFieldSubmitted: (_) => save(),
+              validator: (value) {
+                final text = value?.trim() ?? '';
+                if (text.isEmpty) return 'Enter a tag name';
+                if (text.length > TerrainTags.maxNameLength) return 'Tag name is too long';
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(onPressed: save, child: const Text('Add tag')),
+          ],
+        );
+      },
+    );
+    if (!mounted || result == null) return;
+    if (fromPreview) mapCenter = location;
+    update(state.copyWith(tags: TerrainTags([
+      ...state.tags,
+      (name: result, location: location),
+    ])));
+  }
+
+  Future<void> showTag(TerrainTag tag) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tag.name),
+        content: SelectableText(
+          '${tag.location.latitude.toStringAsFixed(6)}, '
+          '${tag.location.longitude.toStringAsFixed(6)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove tag'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || remove != true) return;
+    final tags = state.tags.toList()..remove(tag);
+    update(state.copyWith(tags: TerrainTags(tags)));
+  }
 
   void updateFromInspector(SimulationState next) {
     final before = state;
@@ -1139,6 +1217,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             Workspace.values[index] == Workspace.export) {
           stopPlayback();
         }
+        if (workspace.index != index) placingTag = false;
         workspace = Workspace.values[index];
       });
       if ((workspace == Workspace.simulation ||
@@ -1197,6 +1276,7 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   pitch: aim.altitude,
                 );
                 workspace = Workspace.simulation;
+                placingTag = false;
               });
             },
           )
@@ -1211,6 +1291,10 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             onGuideDismissedChanged: (value) =>
                 setState(() => mapGuideDismissed = value),
             onMoveCompleted: offerCameraUndo,
+            onTagPlaced: placingTag
+                ? (location) => placeTag(location, fromPreview: false)
+                : null,
+            onTagSelected: showTag,
             onViewChanged: (center, zoom) {
               mapCenter = LatLng(
                 center.latitude.clamp(-85.05112878, 85.05112878),
@@ -1243,6 +1327,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                   state: showingPreview ? state : hiddenPreviewState!,
                   cleanPreview: cleanPreview,
                   exportMode: workspace == Workspace.export,
+                  onTagPlaced: workspace == Workspace.simulation && placingTag
+                      ? (location) => placeTag(location, fromPreview: true)
+                      : null,
                   onChanged: update,
                   onGroundElevationChanged: (location, elevation) {
                     if (state.location == location) {
@@ -1276,7 +1363,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    workspace == Workspace.calendar
+                    placingTag
+                        ? 'Place tag'
+                        : workspace == Workspace.calendar
                         ? 'Night calendar'
                         : workspace == Workspace.export
                         ? 'Export'
@@ -1285,7 +1374,9 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    hasUnsavedChanges
+                    placingTag
+                        ? (workspace == Workspace.map ? 'Tap map' : 'Tap terrain')
+                        : hasUnsavedChanges
                         ? 'Unsaved changes'
                         : currentPlanName == null
                         ? 'New plan'
@@ -1314,6 +1405,20 @@ class _WorkspaceShellState extends State<WorkspaceShell>
                                 ),
                         ),
                       ),
+                  ),
+                if (editingScene)
+                  IconButton(
+                    tooltip: placingTag
+                        ? 'Cancel tag placement'
+                        : state.tags.length >= TerrainTags.maxCount
+                        ? 'Tag limit reached. Remove a tag on the map.'
+                        : 'Add tag',
+                    isSelected: placingTag,
+                    onPressed: state.tags.length >= TerrainTags.maxCount
+                        ? null
+                        : () => setState(() => placingTag = !placingTag),
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    selectedIcon: const Icon(Icons.close),
                   ),
                 PopupMenuButton<bool>(
                   tooltip: 'Photography plans',

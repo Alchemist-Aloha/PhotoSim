@@ -7,7 +7,9 @@ import '../core/geo.dart';
 import '../core/terrain_coverage.dart';
 import '../models/simulation_state.dart';
 import '../data/place_search.dart';
+import '../models/terrain_tags.dart';
 import 'place_search.dart';
+import 'terrain_tag_pin.dart';
 
 class MapWorkspace extends StatefulWidget {
   const MapWorkspace({
@@ -20,6 +22,8 @@ class MapWorkspace extends StatefulWidget {
     this.guideDismissed = false,
     this.onGuideDismissedChanged,
     this.onMoveCompleted,
+    this.onTagPlaced,
+    this.onTagSelected,
     this.httpClient,
   });
   final http.Client? httpClient;
@@ -31,6 +35,8 @@ class MapWorkspace extends StatefulWidget {
   final bool guideDismissed;
   final ValueChanged<bool>? onGuideDismissedChanged;
   final ValueChanged<SimulationState>? onMoveCompleted;
+  final ValueChanged<LatLng>? onTagPlaced;
+  final ValueChanged<TerrainTag>? onTagSelected;
 
   @override
   State<MapWorkspace> createState() => _MapWorkspaceState();
@@ -132,10 +138,18 @@ class _MapWorkspaceState extends State<MapWorkspace> {
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
             onTap: (_, point) {
+              final location = LatLng(
+                point.latitude.clamp(-85.05112878, 85.05112878),
+                (point.longitude + 180) % 360 - 180,
+              );
+              if (widget.onTagPlaced case final placeTag?) {
+                placeTag(location);
+                return;
+              }
               widget.onChanged(
                 state.copyWith(
-                  latitude: point.latitude.clamp(-85.05112878, 85.05112878),
-                  longitude: (point.longitude + 180) % 360 - 180,
+                  latitude: location.latitude,
+                  longitude: location.longitude,
                 ),
               );
               widget.onMoveCompleted?.call(state);
@@ -290,6 +304,20 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                     ),
                   ),
                 ),
+                for (final tag in state.tags)
+                  Marker(
+                    point: tag.location,
+                    width: TerrainTagPin.width,
+                    height: TerrainTagPin.height,
+                    alignment: Alignment.topCenter,
+                    child: TerrainTagPin(
+                      tag.name,
+                      onTap: widget.onTagPlaced == null &&
+                              widget.onTagSelected != null
+                          ? () => widget.onTagSelected!(tag)
+                          : null,
+                    ),
+                  ),
               ],
             ),
             Align(
@@ -389,7 +417,8 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                 title: const Text('Map guide'),
                 content: Text(
                   'Tap to place the camera. Drag the camera to move; drag its direction handle to aim. Use Undo after a move to restore the previous position or direction.\n\n'
-                  'Enter a town, landmark, or address and press Search. Choose a dropdown result to center the map without moving your camera, then tap the map to place it.\n\n'
+                  'Use Add tag to mark a location without moving the camera. Tags also appear in 3D Preview where terrain is loaded. Tap a tag on the map to view its coordinates or remove it.\n\n'
+                  'Open Search places, enter a town, landmark, or address, and press Search. Choose a result to center the map without moving your camera, then tap the map to place it.\n\n'
                   'Search uses Photon with © OpenStreetMap contributors data. Submitted search terms are sent to photon.komoot.io.\n\n'
                   'For precise placement without dragging, enter latitude and longitude in Camera controls → Position & orientation.\n\n'
                   'Amber: Sun · Blue: Moon · Violet: Galactic center. Dashed bearing lines mean below horizontal.\n\n'

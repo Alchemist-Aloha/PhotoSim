@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:vector_math/vector_math.dart' as vm;
+import 'package:vector_math/vector_math_64.dart' as vm64;
 
 import '../core/constellations.dart';
 import '../render/constellations.dart';
@@ -46,6 +47,7 @@ import 'preview_tools.dart';
 import '../core/camera_movement.dart';
 import '../data/terrain/terrain_patch.dart';
 import '../render/night_sky.dart';
+import 'terrain_tag_pin.dart';
 
 /// User-facing text for a failed PNG save; details go to the debug log.
 String saveFailureMessage(Object failure) {
@@ -66,6 +68,7 @@ class SimulationWorkspace extends StatefulWidget {
     required this.state,
     required this.onChanged,
     required this.onGroundElevationChanged,
+    this.onTagPlaced,
     this.onPausePlayback,
     this.cleanPreview = false,
     this.exportMode = false,
@@ -81,6 +84,7 @@ class SimulationWorkspace extends StatefulWidget {
   final VoidCallback? onPausePlayback;
   final SimulationState state;
   final ValueChanged<SimulationState> onChanged;
+  final ValueChanged<LatLng>? onTagPlaced;
   final void Function(LatLng location, double elevation)
   onGroundElevationChanged;
 
@@ -145,6 +149,7 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
         String,
         ({TileId id, scene.Node node, int resolution, TerrainPatch terrain})
       >{};
+  final tagGroundPoints = <LatLng, (TerrainPatch, vm.Vector3?)>{};
   final textures = <scene.Node, scene.Texture2D>{};
   final partialImagery = <String>{};
   final detailedImagery = <String>{};
@@ -448,6 +453,7 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
   void didUpdateWidget(covariant SimulationWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.state, next = widget.state;
+    if (!identical(old.tags, next.tags)) tagGroundPoints.clear();
     if (!identical(old, next) ||
         oldWidget.cleanPreview != widget.cleanPreview ||
         oldWidget.exportMode != widget.exportMode) {
@@ -632,6 +638,7 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
       return;
     }
     wantedTiles = wanted;
+    tagGroundPoints.clear();
     terrainOrigin = origin;
     if (cancellation != null && !cancellation!.isCompleted) {
       cancellation!.complete();
@@ -1257,6 +1264,97 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
     );
   }
 
+  void pickTag(
+    Offset position,
+    Size viewport,
+    scene.PerspectiveCamera camera,
+    LocalFrame terrainFrame,
+    ValueChanged<LatLng> onPlaced,
+  ) {
+    // The GPU canvas is mirrored horizontally, but the input layer is not.
+    final viewRay = camera.screenPointToRay(
+      Offset(viewport.width - position.dx, position.dy),
+      viewport,
+    );
+    final ray = vm64.Ray();
+    ray.origin.setValues(viewRay.origin.x, viewRay.origin.y, viewRay.origin.z);
+    ray.direction.setValues(
+      viewRay.direction.x,
+      viewRay.direction.y,
+      viewRay.direction.z,
+    );
+    if (terrainFrame.origin != widget.state.location) {
+      final toTerrain = terrainFrame.transformFrom(
+        LocalFrame(widget.state.location),
+      );
+      toTerrain.transform3(ray.origin);
+      toTerrain.rotate3(ray.direction);
+    }
+    // The ray runs from the near plane (0) to the far plane (1).
+    var limit = 1.0;
+    double? nearest;
+    for (final patch in patches.values) {
+      if (!patch.node.visible) continue;
+      final hit = patch.terrain.intersectSurface(ray, limit);
+      if (hit != null) nearest = limit = hit;
+    }
+    if (nearest != null) {
+      ScaffoldMessenger.maybeOf(context)?.removeWorkspaceFeedback();
+      onPlaced(terrainFrame.locationOf(ray.at(nearest)));
+    } else {
+      ScaffoldMessenger.maybeOf(context)
+        ?..removeWorkspaceFeedback()
+        ..showWorkspaceFeedback(
+          const SnackBar(
+            content: Text('No terrain here. Tap loaded ground to place the tag.'),
+          ),
+        );
+    }
+  }
+
+  Iterable<Widget> tagPins(
+    Size viewport,
+    vm.Matrix4 projection,
+    LocalFrame terrainFrame,
+  ) sync* {
+    final clip = vm.Vector4.zero();
+    for (final tag in widget.state.tags) {
+      final location = tag.location;
+      final patch = patches[TileId.at(location).key];
+      if (patch == null || !patch.node.visible) continue;
+      var cached = tagGroundPoints[location];
+      if (cached == null || cached.$1 != patch.terrain) {
+        final elevation = patch.terrain.surfaceElevationAt(location);
+        final point = elevation == null
+            ? null
+            : terrainFrame.project(location, elevation);
+        cached = tagGroundPoints[location] = (
+          patch.terrain,
+          point == null ? null : vm.Vector3(point.x, point.y, point.z),
+        );
+      }
+      final point = cached.$2;
+      if (point == null) continue;
+      clip.setValues(point.x, point.y, point.z, 1);
+      projection.transform(clip);
+      final w = clip.w;
+      if (w <= 0 ||
+          clip.z < 0 ||
+          clip.z > w ||
+          clip.x.abs() > w ||
+          clip.y.abs() > w) {
+        continue;
+      }
+      yield Positioned(
+        left: (1 - clip.x / w) * viewport.width / 2 - TerrainTagPin.width / 2,
+        top: (1 - clip.y / w) * viewport.height / 2 - TerrainTagPin.height,
+        width: TerrainTagPin.width,
+        height: TerrainTagPin.height,
+        child: TerrainTagPin(tag.name),
+      );
+    }
+  }
+
   Widget buildPreview(BuildContext context) {
     if (error != null) {
       return Center(
@@ -1451,7 +1549,28 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
                             constraints.maxHeight > 0
                             ? region.height / constraints.maxHeight
                             : 1;
-                        return Stack(
+                        final viewport = constraints.biggest;
+                        final camera = scene.PerspectiveCamera(
+                          position: eye,
+                          target: eye + direction,
+                          up: cameraUp,
+                          fovRadiansY: previewVerticalFov(state, viewport),
+                          fovNear: 0.5,
+                          fovFar: previewFarDistanceMeters,
+                        );
+                        final onPlaced = widget.onTagPlaced;
+                        final showTags =
+                            !widget.cleanPreview && !widget.exportMode;
+                        final pickEnabled =
+                            showTags && !exporting && onPlaced != null;
+                        final terrainFrame =
+                            anchor != null &&
+                                showTags &&
+                                !viewport.isEmpty &&
+                                (pickEnabled || state.tags.isNotEmpty)
+                            ? LocalFrame(anchor)
+                            : null;
+                        final preview = Stack(
                           fit: StackFit.expand,
                           children: [
                             RepaintBoundary(
@@ -1488,19 +1607,7 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
                                                       : 24,
                                                   onTick: (_, _) =>
                                                       animateScene(),
-                                                  camera: scene.PerspectiveCamera(
-                                                    position: eye,
-                                                    target: eye + direction,
-                                                    up: cameraUp,
-                                                    fovRadiansY:
-                                                        previewVerticalFov(
-                                                          state,
-                                                          constraints.biggest,
-                                                        ),
-                                                    fovNear: 0.5,
-                                                    fovFar:
-                                                        previewFarDistanceMeters,
-                                                  ),
+                                                  camera: camera,
                                                 ),
                                               ),
                                         ),
@@ -1517,7 +1624,32 @@ class _SimulationWorkspaceState extends State<SimulationWorkspace> {
                               state: state,
                               showGuides: !widget.cleanPreview,
                             ),
+                            if (terrainFrame != null && state.tags.isNotEmpty)
+                              ...tagPins(
+                                viewport,
+                                camera.getViewTransform(viewport) * transform,
+                                terrainFrame,
+                              ),
                           ],
+                        );
+                        final canPick = pickEnabled && terrainFrame != null;
+                        return MouseRegion(
+                          cursor: canPick
+                              ? SystemMouseCursors.precise
+                              : MouseCursor.defer,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: canPick
+                                ? (details) => pickTag(
+                                    details.localPosition,
+                                    viewport,
+                                    camera,
+                                    terrainFrame,
+                                    onPlaced,
+                                  )
+                                : null,
+                            child: preview,
+                          ),
                         );
                       },
                     ),
