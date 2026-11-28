@@ -94,8 +94,8 @@ double approximateTerrainLoadingRadius(SimulationState state) {
   );
 }
 
-List<LatLng> terrainLoadingCircle(SimulationState state) {
-  final radius = approximateTerrainLoadingRadius(state);
+List<LatLng> terrainLoadingCircle(SimulationState state, {double? radiusMeters}) {
+  final radius = radiusMeters ?? approximateTerrainLoadingRadius(state);
   final points = List.generate(96, (i) {
     final point = destination(state.location, i * 360 / 96, radius);
     // Keep the circle continuous when it crosses the date line.

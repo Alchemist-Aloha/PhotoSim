@@ -19,9 +19,6 @@ class MapWorkspace extends StatefulWidget {
     this.initialCenter,
     this.initialZoom = 14,
     this.onViewChanged,
-    this.guideDismissed = false,
-    this.onGuideDismissedChanged,
-    this.onMoveCompleted,
     this.onTagPlaced,
     this.onTagSelected,
     this.httpClient,
@@ -32,9 +29,6 @@ class MapWorkspace extends StatefulWidget {
   final LatLng? initialCenter;
   final double initialZoom;
   final void Function(LatLng center, double zoom)? onViewChanged;
-  final bool guideDismissed;
-  final ValueChanged<bool>? onGuideDismissedChanged;
-  final ValueChanged<SimulationState>? onMoveCompleted;
   final ValueChanged<LatLng>? onTagPlaced;
   final ValueChanged<TerrainTag>? onTagSelected;
 
@@ -48,7 +42,6 @@ class _MapWorkspaceState extends State<MapWorkspace> {
   bool tileError = false;
   // A new layer key refetches tiles that failed.
   int tileAttempt = 0;
-  SimulationState? moveStart;
 
   void locatePlace(PlaceSearchResult result) {
     controller.move(
@@ -58,14 +51,6 @@ class _MapWorkspaceState extends State<MapWorkspace> {
       ),
       13,
     );
-  }
-
-  void beginMove(DragStartDetails _) => moveStart = widget.state;
-
-  void finishMove() {
-    final before = moveStart;
-    moveStart = null;
-    if (before != null) widget.onMoveCompleted?.call(before);
   }
 
   @override
@@ -93,15 +78,13 @@ class _MapWorkspaceState extends State<MapWorkspace> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final colors = Theme.of(context).colorScheme;
-    final loadingRadiusKm = approximateTerrainLoadingRadius(state) / 1000;
+    final loadingRadius = approximateTerrainLoadingRadius(state);
     final handle = destination(state.location, state.azimuth, 450);
     final sky = state.sky;
-    final compact =
-        MediaQuery.sizeOf(context).width < 600 ||
-        MediaQuery.sizeOf(context).height < 600;
+    final circle = terrainLoadingCircle(state, radiusMeters: loadingRadius);
     // flutter_map bounds require normalized longitudes, so split at the date line.
     final circleSegments = <List<LatLng>>[[]];
-    for (final point in terrainLoadingCircle(state)) {
+    for (final point in circle) {
       final normalized = point.longitude < -180 || point.longitude > 180
           ? LatLng(point.latitude, (point.longitude + 180) % 360 - 180)
           : point;
@@ -152,7 +135,6 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                   longitude: location.longitude,
                 ),
               );
-              widget.onMoveCompleted?.call(state);
             },
           ),
           children: [
@@ -214,6 +196,10 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                     ),
               ],
             ),
+            _TerrainRangeLabel(
+              points: circle,
+              kilometers: (loadingRadius / 1000).toStringAsFixed(1),
+            ),
             MarkerLayer(
               markers: [
                 for (final handle in handles)
@@ -256,12 +242,6 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                     label: 'Camera location. Drag to move.',
                     child: GestureDetector(
                       // Match the map's axis recognizers so marker drags win the gesture arena.
-                      onHorizontalDragStart: beginMove,
-                      onVerticalDragStart: beginMove,
-                      onHorizontalDragEnd: (_) => finishMove(),
-                      onVerticalDragEnd: (_) => finishMove(),
-                      onHorizontalDragCancel: finishMove,
-                      onVerticalDragCancel: finishMove,
                       onHorizontalDragUpdate: (details) =>
                           dragMarker(details, false),
                       onVerticalDragUpdate: (details) =>
@@ -283,12 +263,6 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                   child: Semantics(
                     label: 'Camera direction. Drag to rotate.',
                     child: GestureDetector(
-                      onHorizontalDragStart: beginMove,
-                      onVerticalDragStart: beginMove,
-                      onHorizontalDragEnd: (_) => finishMove(),
-                      onVerticalDragEnd: (_) => finishMove(),
-                      onHorizontalDragCancel: finishMove,
-                      onVerticalDragCancel: finishMove,
                       onHorizontalDragUpdate: (details) =>
                           dragMarker(details, true),
                       onVerticalDragUpdate: (details) =>
@@ -343,20 +317,20 @@ class _MapWorkspaceState extends State<MapWorkspace> {
             alignment: Alignment.topLeft,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      PlaceSearch(
-                        httpClient: widget.httpClient,
-                        onSelected: locatePlace,
-                      ),
-                      const SizedBox(height: 8),
-                      if (tileError)
-                        Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PlaceSearch(
+                    httpClient: widget.httpClient,
+                    onSelected: locatePlace,
+                  ),
+                  if (tileError)
+                    Card(
+                      margin: const EdgeInsets.only(top: 8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
                           children: [
                             const Expanded(
                               child: Text(
@@ -372,35 +346,9 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                             ),
                           ],
                         ),
-                      if (!widget.guideDismissed)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                compact ||
-                                        Theme.of(context).platform ==
-                                            TargetPlatform.android
-                                    ? 'Tap to place camera · Drag camera to move · Drag direction handle to aim'
-                                    : 'Click to place camera · Drag camera to move · Drag direction handle to aim',
-                              ),
-                            ),
-                            if (widget.onGuideDismissedChanged != null)
-                              IconButton(
-                                tooltip: 'Hide map guidance',
-                                onPressed: () =>
-                                    widget.onGuideDismissedChanged!(true),
-                                icon: const Icon(Icons.close),
-                              ),
-                          ],
-                        ),
-                      Text(
-                        '≈${loadingRadiusKm.toStringAsFixed(1)} km requested terrain extent · dashed circle',
-                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -416,25 +364,16 @@ class _MapWorkspaceState extends State<MapWorkspace> {
                 scrollable: true,
                 title: const Text('Map guide'),
                 content: Text(
-                  'Tap to place the camera. Drag the camera to move; drag its direction handle to aim. Use Undo after a move to restore the previous position or direction.\n\n'
+                  'Tap to place the camera. Drag the camera to move; drag its direction handle to aim.\n\n'
                   'Use Add tag to mark a location without moving the camera. Tags also appear in 3D Preview where terrain is loaded. Tap a tag on the map to view its coordinates or remove it.\n\n'
                   'Open Search places, enter a town, landmark, or address, and press Search. Choose a result to center the map without moving your camera, then tap the map to place it.\n\n'
                   'Search uses Photon with © OpenStreetMap contributors data. Submitted search terms are sent to photon.komoot.io.\n\n'
                   'For precise placement without dragging, enter latitude and longitude in Camera controls → Position & orientation.\n\n'
                   'Amber: Sun · Blue: Moon · Violet: Galactic center. Dashed bearing lines mean below horizontal.\n\n'
-                  'Dashed circle: approximately ${loadingRadiusKm.toStringAsFixed(1)} km requested terrain extent. Forward fetching is directional; the circle is not an exact tile boundary or a download-status indicator. Render distance is a separate limit.\n\n'
+                  'Dashed circle: approximate terrain loading range. Forward fetching is directional; the circle is not an exact tile boundary or a download-status indicator. Render distance is a separate limit.\n\n'
                   'Bearing guides only, not rise/set or terrain visibility predictions.',
                 ),
                 actions: [
-                  if (widget.guideDismissed &&
-                      widget.onGuideDismissedChanged != null)
-                    TextButton(
-                      onPressed: () {
-                        widget.onGuideDismissedChanged!(false);
-                        Navigator.pop(context);
-                      },
-                      child: const Text('Show map guidance'),
-                    ),
                   TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Close'),
@@ -457,6 +396,71 @@ class _MapWorkspaceState extends State<MapWorkspace> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _TerrainRangeLabel extends StatelessWidget {
+  const _TerrainRangeLabel({required this.points, required this.kilometers});
+
+  final List<LatLng> points;
+  final String kilometers;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final size = camera.nonRotatedSize;
+    final center = size.center(Offset.zero);
+    final visible = Rect.fromLTRB(64, 52, size.width - 64, size.height - 32);
+    final worldWidth = camera.getWorldWidthAtZoom();
+    // Use a visible point on the same ring, including its wrapped world copy.
+    Offset? anchor;
+    for (final point in points) {
+      var pixel = camera.latLngToScreenOffset(point);
+      if (worldWidth > 0) {
+        pixel = pixel.translate(
+          ((center.dx - pixel.dx) / worldWidth).round() * worldWidth,
+          0,
+        );
+      }
+      if (visible.contains(pixel)) {
+        anchor = pixel;
+        break;
+      }
+    }
+    if (anchor == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned(
+            left: anchor.dx,
+            top: anchor.dy,
+            child: FractionalTranslation(
+              translation: const Offset(-0.5, -0.5),
+              child: Material(
+                color: colors.surface,
+                shape: StadiumBorder(side: BorderSide(color: colors.primary)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    '≈$kilometers km',
+                    semanticsLabel:
+                        'Approximate terrain loading range: $kilometers km',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -81,7 +81,8 @@ maps, terrain, or imagery. Places you've already visited stay cached locally.
 ## Quick start
 
 1. **Find your spot.** On the **Map** tab, open **Search places** to find a town or
-   landmark, or just pan around. The map starts at Yosemite.
+   landmark, or just pan around. Search collapses when you leave it. The map
+   starts at Yosemite.
 2. **Place the camera.** Click or tap the map to drop it. Drag the camera marker to move it,
    and drag its green handle to aim.
 3. **Choose your lens.** Under **Optics**, pick a sensor and focal length. The map
@@ -92,10 +93,13 @@ maps, terrain, or imagery. Places you've already visited stay cached locally.
    type an exact date and time. Press ▶ to watch the Sun, Moon, and stars move.
 6. **Find a dark night.** Open the **Calendar** tab to see which evenings are best for
    the Milky Way at that spot.
-7. **Save or export.** Click the folder icon to save your plan, or head to **Export** to
-   render a PNG.
+7. **Save or export.** PhotoSim saves your current session automatically.
+   Use the folder icon to save a named plan, or head to **Export** to render a PNG.
 
 Tip: turn on **Constellations** in the 3D preview if you want help reading the night sky.
+
+Zoom out to see the approximate terrain loading range labeled on the dashed
+circle. This is a fetch estimate, not the 3D render distance.
 
 Use **Add tag** in the toolbar, then click or tap a point on the map or on
 loaded terrain in **3D Preview** and give it a name. Map tags appear in the

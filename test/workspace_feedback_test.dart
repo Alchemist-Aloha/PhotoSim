@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
     messenger.showWorkspaceFeedback(
       const SnackBar(
-        content: Text('Camera moved'),
+        content: Text('Plan saved'),
         duration: Duration(seconds: 1),
       ),
     );
@@ -34,11 +34,11 @@ void main() {
     expect(tester.takeException(), isNull);
     Navigator.of(tester.element(find.text('Settings'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Camera moved'), findsOneWidget);
+    expect(find.text('Plan saved'), findsOneWidget);
     // One expiry shared by every copy still hides it on time.
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('Camera moved'), findsNothing);
+    expect(find.text('Plan saved'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -70,14 +70,14 @@ void main() {
         var actions = 0;
         messenger.showWorkspaceFeedback(
           SnackBar(
-            content: const Text('Camera moved'),
+            content: const Text('Save failed'),
             duration: const Duration(seconds: 10),
             action: SnackBarAction(
-              label: 'Undo',
+              label: 'Retry',
               onPressed: () {
                 actions++;
                 messenger.showWorkspaceFeedback(
-                  const SnackBar(content: Text('Undone')),
+                  const SnackBar(content: Text('Plan saved')),
                 );
               },
             ),
@@ -85,12 +85,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 11));
-        expect(find.text('Camera moved'), findsOneWidget);
-        await tester.tap(find.text('Undo'));
+        expect(find.text('Save failed'), findsOneWidget);
+        await tester.tap(find.text('Retry'));
         await tester.pumpAndSettle();
         expect(actions, 1);
-        expect(find.text('Camera moved'), findsNothing);
-        expect(find.text('Undone'), findsOneWidget);
+        expect(find.text('Save failed'), findsNothing);
+        expect(find.text('Plan saved'), findsOneWidget);
         await tester.tap(find.byType(CloseButton));
         await tester.pumpAndSettle();
         expect(find.byType(MaterialBanner), findsNothing);

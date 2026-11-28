@@ -82,6 +82,7 @@ void main() {
                 rebuild = setState;
                 return MapWorkspace(
                   state: state,
+                  initialZoom: 10,
                   onChanged: (next) => setState(() => state = next),
                 );
               },
@@ -104,12 +105,24 @@ void main() {
         ),
       );
       await tester.pump();
+      final controller = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .mapController!;
+      // Put the north arc on screen without showing the entire circle.
+      controller.move(circle().points.first, 12);
+      await tester.pump();
       expect(circle().points, terrainLoadingCircle(state));
       expect(circle().points, isNot(before.points));
+      final label = find.text('≈30.0 km');
+      expect(label, findsOneWidget);
       expect(
-        find.textContaining('30.0 km requested terrain extent'),
-        findsOneWidget,
+        (tester.getCenter(label) -
+                tester.getCenter(find.byType(FlutterMap))).distance,
+        lessThan(1),
       );
+      controller.move(state.location, 14);
+      await tester.pump();
+      expect(label, findsNothing);
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), isNull);
     },

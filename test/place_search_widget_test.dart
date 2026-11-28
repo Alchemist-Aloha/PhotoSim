@@ -54,8 +54,6 @@ void main() {
             state: state,
             httpClient: client,
             onChanged: (_) => fail('Searching must not move the camera'),
-            onMoveCompleted: (_) =>
-                fail('Searching must not create camera undo'),
             onViewChanged: (center, zoom) {
               viewCenter = center;
               viewZoom = zoom;
@@ -111,6 +109,52 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving the search overlay collapses it, even while loading', (
+    tester,
+  ) async {
+    final otherFocus = FocusNode();
+    addTearDown(otherFocus.dispose);
+    final pending = Completer<http.Response>();
+    final client = MockClient((_) => pending.future);
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 480,
+            child: Column(
+              children: [
+                PlaceSearch(httpClient: client, onSelected: (_) {}),
+                TextButton(
+                  focusNode: otherFocus,
+                  onPressed: () {},
+                  child: const Text('Other control'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await openSearch(tester);
+    await tester.enterText(find.byType(TextField), 'Chamonix');
+    await tester.tap(find.text('Search'));
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    otherFocus.requestFocus();
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(otherFocus.hasFocus, isTrue);
+    pending.complete(placeResponse([placeFeature()]));
+    await settleSearch(tester);
+    expect(find.byType(MenuItemButton), findsNothing);
+    await openSearch(tester);
+    await tester.tap(find.text('Other control'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Search places'), findsOneWidget);
   });
 
   testWidgets('empty input, empty results, loading, failure and retry', (
@@ -266,6 +310,8 @@ void main() {
       await tester.tapAt(Offset(size.width - 8, size.height - 8));
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Search places'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

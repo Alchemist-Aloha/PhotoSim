@@ -32,7 +32,6 @@ void main() {
           initialSession: AppSession(
             state: state,
             cleanComposition: SavedPlan('Showcase', state).encode(),
-            mapGuideDismissed: true,
             calendarDate: DateTime(2026, 6, 21),
           ),
         ),

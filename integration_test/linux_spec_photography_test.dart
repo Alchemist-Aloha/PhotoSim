@@ -234,11 +234,9 @@ void main() {
         isNotNull,
       );
       final beforeRejection = state();
-      expect(find.text('Camera moved'), findsOneWidget);
       await tester.tap(find.byTooltip('Fullscreen preview'));
       await tester.pump();
       await pumpUntilRendered(tester, world, frames: 2);
-      expect(find.text('Camera moved'), findsNothing);
       expect(
         find.text(
           'Window fullscreen unavailable: Window manager rejected request',

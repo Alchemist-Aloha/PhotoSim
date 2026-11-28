@@ -1,18 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:photosim/app/app.dart';
+import 'package:photosim/data/app_session.dart';
 import 'package:photosim/ui/camera_inspector.dart';
-import 'package:photosim/ui/map_workspace.dart';
 import 'package:photosim/ui/numeric_setting_field.dart';
 
 void main() {
-  Future<void> openApp(WidgetTester tester) async {
+  Future<void> openApp(WidgetTester tester, {SessionStore? sessionStore}) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const PhotoSimApp());
+    await tester.pumpWidget(PhotoSimApp(sessionStore: sessionStore));
     await tester.pumpAndSettle();
   }
 
@@ -26,7 +28,7 @@ void main() {
     matching: find.byType(TextFormField),
   );
 
-  testWidgets('exact coordinates validate, recenter, and undo only the move', (
+  testWidgets('exact coordinates validate and recenter the map', (
     tester,
   ) async {
     await openApp(tester);
@@ -67,14 +69,6 @@ void main() {
           .latitude,
       35.68,
     );
-    inspector(tester)
-        .onChanged(inspector(tester).state.copyWith(focalLength: 85));
-    await tester.pump();
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(inspector(tester).state.location, original.location);
-    expect(inspector(tester).state.focalLength, 85);
-    expect(inspector(tester).state.timestamp, original.timestamp);
     await tester.ensureVisible(field('Longitude'));
     await tester.enterText(field('Longitude'), '-180');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -85,77 +79,55 @@ void main() {
   });
 
   testWidgets(
-    'map tap and whole marker drag each offer one undo, including cancel',
+    'placing, moving, and aiming the camera are auto-saved without a banner',
     (tester) async {
-      await openApp(tester);
-      await tester.tap(find.byTooltip('Hide map guidance'));
-      await tester.pumpAndSettle();
+      final directory = Directory.systemTemp.createTempSync('photosim-camera-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final store = SessionStore(File('${directory.path}/session.json'));
+      await openApp(tester, sessionStore: store);
+
+      Future<void> expectCheckpoint() async {
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        expect(find.byType(MaterialBanner), findsNothing);
+        final saved = AppSession.decode(store.file.readAsStringSync()).state;
+        final current = inspector(tester).state;
+        expect(saved.location, current.location);
+        expect(saved.azimuth, current.azimuth);
+      }
+
       final original = inspector(tester).state;
       final mapRect = tester.getRect(find.byType(FlutterMap));
       await tester.tapAt(mapRect.center + const Offset(180, 120));
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.pumpAndSettle();
       expect(inspector(tester).state.location, isNot(original.location));
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(inspector(tester).state.location, original.location);
+      await expectCheckpoint();
       final marker = find.bySemanticsLabel('Camera location. Drag to move.');
       for (final cancel in [true, false]) {
+        final before = inspector(tester).state.location;
         final gesture = await tester.startGesture(tester.getCenter(marker));
         await gesture.moveBy(const Offset(50, 0));
         await tester.pump();
         await gesture.moveBy(const Offset(50, 0));
         await tester.pump();
-        expect(find.text('Undo'), findsNothing);
         if (cancel) {
           await gesture.cancel();
         } else {
           await gesture.up();
         }
         await tester.pumpAndSettle();
-        expect(inspector(tester).state.location, isNot(original.location));
-        expect(find.text('Undo'), findsOneWidget);
-        await tester.tap(find.text('Undo'));
-        await tester.pumpAndSettle();
-        expect(inspector(tester).state.location, original.location);
+        expect(inspector(tester).state.location, isNot(before));
+        await expectCheckpoint();
       }
       final direction = find.bySemanticsLabel(
         'Camera direction. Drag to rotate.',
       );
+      final beforeAim = inspector(tester).state;
       await tester.drag(direction, const Offset(80, 0));
       await tester.pumpAndSettle();
-      expect(inspector(tester).state.azimuth, isNot(original.azimuth));
-      expect(inspector(tester).state.location, original.location);
-      await tester.tap(find.text('Undo'));
-      await tester.pumpAndSettle();
-      expect(inspector(tester).state.azimuth, original.azimuth);
-      expect(inspector(tester).state.location, original.location);
-      await tester.pumpWidget(const SizedBox());
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'dismissed map guidance stays dismissed across workspaces and can reopen',
-    (tester) async {
-      await openApp(tester);
-      await tester.tap(find.byTooltip('Hide map guidance'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<MapWorkspace>(find.byType(MapWorkspace)).guideDismissed,
-        isTrue,
-      );
-      expect(find.textContaining('requested terrain extent'), findsOneWidget);
-      await tester.tap(find.text('3D Preview'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Map'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Hide map guidance'), findsNothing);
-      await tester.tap(find.byTooltip('Map guide'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Show map guidance'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Hide map guidance'), findsOneWidget);
+      expect(inspector(tester).state.azimuth, isNot(beforeAim.azimuth));
+      expect(inspector(tester).state.location, beforeAim.location);
+      await expectCheckpoint();
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), isNull);
     },

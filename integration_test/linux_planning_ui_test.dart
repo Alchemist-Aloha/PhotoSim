@@ -115,7 +115,6 @@ void main() {
         );
         inspector().onChanged(moved);
         await tester.pumpAndSettle();
-        expect(find.text('Camera moved'), findsOneWidget);
         expect(
           (await Process.run('chmod', ['000', store.directory.path])).exitCode,
           0,
@@ -126,7 +125,6 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.text('Open plan'));
             await tester.pumpAndSettle();
-            expect(find.text('Camera moved'), findsNothing);
             expect(
               find.textContaining('Check storage space and folder permissions'),
               findsOneWidget,
@@ -160,11 +158,9 @@ void main() {
       );
       inspector().onChanged(edited);
       await tester.pump();
-      expect(find.text('Camera moved'), findsOneWidget);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.text('Camera moved'), findsNothing);
       expect(
         find.textContaining('Session could not be saved. Check storage'),
         findsOneWidget,
@@ -195,10 +191,8 @@ void main() {
       final latest = composed.copyWith(latitude: composed.latitude + 0.001);
       inspector().onChanged(latest);
       await tester.pumpAndSettle();
-      expect(find.text('Camera moved'), findsOneWidget);
       await tester.tap(find.byTooltip('Session recovery warning'));
       await tester.pumpAndSettle();
-      expect(find.text('Camera moved'), findsNothing);
       expect(
         find.textContaining('Session could not be saved. Check storage'),
         findsOneWidget,

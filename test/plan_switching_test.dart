@@ -135,16 +135,10 @@ void main() {
       await tester.pumpWidget(PhotoSimApp(plans: store));
       CameraInspector inspector() =>
           tester.widget<CameraInspector>(find.byType(CameraInspector));
-      final original = inspector().state.copyWith(
-        focalLength: 50,
-        latitude: action == 'failed save' ? 35.68 : null,
-      );
+      final original = inspector().state.copyWith(focalLength: 50);
       inspector().onChanged(original);
       await tester.pumpAndSettle();
       expect(find.text('Unsaved changes'), findsOneWidget);
-      if (action == 'failed save') {
-        expect(find.text('Camera moved'), findsOneWidget);
-      }
       await tester.tap(find.byTooltip('Photography plans'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open plan'));
@@ -217,7 +211,7 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(1600, 960)]) {
     testWidgets(
-      'plan listing errors preempt camera undo and preserve edits at $size',
+      'plan listing errors are visible and preserve edits at $size',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -235,15 +229,12 @@ void main() {
           focalLength: 50,
         );
         map().onChanged(moved);
-        map().onMoveCompleted!(before);
         await tester.pumpAndSettle();
-        expect(find.text('Camera moved'), findsOneWidget);
         await tester.tap(find.byTooltip('Photography plans'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open plan'));
         await tester.pumpAndSettle();
         expect(find.text('No saved plans found.'), findsNothing);
-        expect(find.text('Camera moved'), findsNothing);
         expect(
           find.textContaining('Check storage space and folder permissions'),
           findsOneWidget,

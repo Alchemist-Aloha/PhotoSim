@@ -17,6 +17,9 @@ class _PlaceSearchState extends State<PlaceSearch> {
   final query = TextEditingController();
   final searchButtonFocus = FocusNode();
   final queryFocus = FocusNode();
+  final searchScope = FocusScopeNode(
+    traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+  );
   final menu = MenuController();
   LocalHistoryEntry? menuHistory;
   late final client = widget.httpClient ?? http.Client();
@@ -32,14 +35,16 @@ class _PlaceSearchState extends State<PlaceSearch> {
     query.dispose();
     searchButtonFocus.dispose();
     queryFocus.dispose();
+    searchScope.dispose();
     if (widget.httpClient == null) client.close();
     super.dispose();
   }
 
-  void collapse() {
+  void collapse({bool restoreFocus = true}) {
+    if (!expanded) return;
     menu.close();
     setState(() => expanded = false);
-    searchButtonFocus.requestFocus();
+    if (restoreFocus) searchButtonFocus.requestFocus();
   }
 
   Future<void> search() async {
@@ -49,7 +54,8 @@ class _PlaceSearchState extends State<PlaceSearch> {
       setState(() => error = 'Enter a town or place to search.');
       return;
     }
-    FocusScope.of(context).unfocus();
+    // Hide the keyboard without leaving the search scope while results load.
+    queryFocus.unfocus();
     setState(() {
       loading = true;
       error = null;
@@ -83,7 +89,24 @@ class _PlaceSearchState extends State<PlaceSearch> {
 
   @override
   Widget build(BuildContext context) => expanded
-      ? buildSearch(context)
+      ? FocusScope(
+          node: searchScope,
+          onFocusChange: (focused) {
+            if (!focused && mounted) collapse(restoreFocus: false);
+          },
+          // MenuAnchor uses its controller as the group for the results popup.
+          child: TapRegion(
+            groupId: menu,
+            onTapOutside: (_) => collapse(restoreFocus: false),
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: buildSearch(context),
+              ),
+            ),
+          ),
+        )
       : FilledButton.tonalIcon(
           focusNode: searchButtonFocus,
           onPressed: () {
@@ -98,6 +121,7 @@ class _PlaceSearchState extends State<PlaceSearch> {
   Widget buildSearch(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => MenuAnchor(
       controller: menu,
+      childFocusNode: queryFocus,
       onOpen: () {
         menuHistory = LocalHistoryEntry(onRemove: menu.close);
         ModalRoute.of(context)?.addLocalHistoryEntry(menuHistory!);

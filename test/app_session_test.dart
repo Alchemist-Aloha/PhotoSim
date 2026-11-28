@@ -66,7 +66,6 @@ AppSession sessionFixture({
     inspectorVisible: inspectorVisible,
     timelineExpanded: true,
     calendarWeekView: true,
-    mapGuideDismissed: true,
     cleanPreview: false,
     playbackSpeed: 30,
     calendarDate: DateTime.utc(2026, 8, 15),
@@ -97,10 +96,11 @@ void main() {
       expect(AppSession.decode(session.encode()).workspace, 'export');
     },
   );
-  test('older sessions default to visible map guidance', () {
-    final json = jsonDecode(sessionFixture().encode()) as Map<String, dynamic>;
-    json.remove('mapGuideDismissed');
-    expect(AppSession.decode(jsonEncode(json)).mapGuideDismissed, isFalse);
+  test('legacy map guidance preference is ignored on recovery', () {
+    final session = sessionFixture();
+    final json = jsonDecode(session.encode()) as Map<String, dynamic>;
+    json['mapGuideDismissed'] = true;
+    expect(AppSession.decode(jsonEncode(json)).encode(), session.encode());
   });
   test(
     'invalid session versions, types, coordinates and preferences are rejected',
@@ -119,8 +119,6 @@ void main() {
           'mapCenter': [0, 181],
         },
         {'inspectorVisible': 'yes'},
-        {'mapGuideDismissed': 'yes'},
-        {'mapGuideDismissed': null},
         {
           'expandedSections': {'Optics': 1},
         },

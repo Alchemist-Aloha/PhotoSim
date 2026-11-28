@@ -8,7 +8,7 @@ void main() {
   for (final size in [const Size(390, 844), const Size(1600, 960)]) {
     for (final failEntering in [true, false]) {
       testWidgets(
-        'fullscreen rejection replaces undo at $size, entering=$failEntering',
+        'fullscreen rejection is visible and preserves camera edits at $size, entering=$failEntering',
         (tester) async {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
@@ -45,9 +45,7 @@ void main() {
             focalLength: 135,
           );
           map.onChanged(moved);
-          map.onMoveCompleted!(map.state);
           await tester.pumpAndSettle();
-          expect(find.text('Camera moved'), findsOneWidget);
           await tester.tap(find.text('3D Preview').last);
           await tester.pumpAndSettle();
           if (size.width < 600) {
@@ -64,7 +62,6 @@ void main() {
             findsOneWidget,
           );
           if (!failEntering) {
-            expect(find.text('Camera moved'), findsOneWidget);
             await tester.sendKeyEvent(LogicalKeyboardKey.escape);
             await tester.pumpAndSettle();
           }
@@ -74,7 +71,6 @@ void main() {
             ),
             findsOneWidget,
           );
-          expect(find.text('Camera moved'), findsNothing);
           if (failEntering) {
             await tester.tap(find.byTooltip('Exit fullscreen preview (Esc)'));
             await tester.pumpAndSettle();

@@ -139,7 +139,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   bool inspectorVisible = true;
   bool timelineExpanded = false;
   bool calendarWeekView = false;
-  bool mapGuideDismissed = false;
   late final nightConditions = NightConditionsRepository(terrainClient);
   bool cleanPreview = false;
   bool placingTag = false;
@@ -166,7 +165,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
     inspectorVisible: inspectorVisible,
     timelineExpanded: timelineExpanded,
     calendarWeekView: calendarWeekView,
-    mapGuideDismissed: mapGuideDismissed,
     cleanPreview: cleanPreview,
     playbackSpeed: playbackSpeed,
     calendarDate: calendarDate,
@@ -372,8 +370,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       cleanComposition = SavedPlan('Composition', snapshot.state).encode();
       currentPlanName = name;
     });
-    // A save confirmation outranks the transient undo prompt; without this the
-    // messenger queues it behind that snackbar's ten-second duration.
     ScaffoldMessenger.of(context)
       ..removeWorkspaceFeedback()
       ..showWorkspaceFeedback(
@@ -585,7 +581,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
       inspectorVisible = saved.inspectorVisible;
       timelineExpanded = saved.timelineExpanded;
       calendarWeekView = saved.calendarWeekView;
-      mapGuideDismissed = saved.mapGuideDismissed;
       playbackSpeed = saved.playbackSpeed;
       currentPlanName = saved.planName;
       calendarDate = saved.calendarDate;
@@ -745,51 +740,11 @@ class _WorkspaceShellState extends State<WorkspaceShell>
   }
 
   void updateFromInspector(SimulationState next) {
-    final before = state;
-    final moved = before.location != next.location;
-    if (moved) {
+    if (state.location != next.location) {
       mapCenter = next.location;
       openedPlan++;
     }
     update(next);
-    if (moved) offerCameraUndo(before);
-  }
-
-  void offerCameraUndo(SimulationState before) {
-    final after = state;
-    if (before.location == after.location && before.azimuth == after.azimuth) {
-      return;
-    }
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.removeWorkspaceFeedback();
-    messenger.showWorkspaceFeedback(
-      SnackBar(
-        content: const Text('Camera moved'),
-        duration: const Duration(seconds: 10),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () {
-            final locationChanged = before.location != after.location;
-            if (locationChanged) {
-              mapCenter = before.location;
-              openedPlan++;
-            }
-            update(
-              state.copyWith(
-                latitude: locationChanged ? before.latitude : null,
-                longitude: locationChanged ? before.longitude : null,
-                azimuth: before.azimuth != after.azimuth
-                    ? before.azimuth
-                    : null,
-                fixedElevation: locationChanged ? before.fixedElevation : null,
-                clearFixedElevation:
-                    locationChanged && before.fixedElevation == null,
-              ),
-            );
-          },
-        ),
-      ),
-    );
   }
 
   String localTimeLabel(DateTime timestamp) {
@@ -1287,10 +1242,6 @@ class _WorkspaceShellState extends State<WorkspaceShell>
             state: state,
             initialCenter: mapCenter,
             initialZoom: mapZoom,
-            guideDismissed: mapGuideDismissed,
-            onGuideDismissedChanged: (value) =>
-                setState(() => mapGuideDismissed = value),
-            onMoveCompleted: offerCameraUndo,
             onTagPlaced: placingTag
                 ? (location) => placeTag(location, fromPreview: false)
                 : null,

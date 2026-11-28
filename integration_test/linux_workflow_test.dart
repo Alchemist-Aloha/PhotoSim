@@ -19,7 +19,6 @@ import 'package:photosim/core/night_sky.dart';
 import 'package:photosim/data/saved_plans.dart';
 import 'package:photosim/models/simulation_state.dart';
 import 'package:photosim/ui/camera_inspector.dart';
-import 'package:photosim/ui/workspace_feedback.dart';
 import 'package:photosim/render/moon.dart';
 
 Future<double> viewportBrightness(WidgetTester tester, GlobalKey key) async {
@@ -324,12 +323,6 @@ void main() {
         .map((text) => text.data)
         .where((text) => text?.endsWith('downloaded') ?? false)
         .toList();
-    // The camera-move undo SnackBar floats over the timeline and would swallow
-    // this tap; dismiss it so the time controls are hittable.
-    tester
-        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
-        .removeWorkspaceFeedback();
-    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Later by one hour'));
     await tester.pump(const Duration(seconds: 1));
     expect(world.directionalLight!.direction, isNot(lightDirection));

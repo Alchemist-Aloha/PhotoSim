@@ -82,7 +82,6 @@ void main() {
       );
       expect(saved.workspace, 'calendar');
       expect(saved.calendarWeekView, isTrue);
-      expect(saved.mapGuideDismissed, isTrue);
       expect(saved.calendarDate, selected);
       expect(saved.mapCenter, const LatLng(35.7, 139.8));
       expect(saved.mapZoom, 17);
@@ -109,10 +108,6 @@ void main() {
       expect(restored.state.location, edited.location);
       expect(restored.state.focalLength, 135);
       expect(restored.expandedSections['Exposure'], isTrue);
-      expect(
-        tester.widget<MapWorkspace>(find.byType(MapWorkspace)).guideDismissed,
-        isTrue,
-      );
       final restoredMap = tester
           .widget<FlutterMap>(find.byType(FlutterMap))
           .mapController!
@@ -187,7 +182,7 @@ void main() {
 
   for (final size in [const Size(390, 844), const Size(1600, 960)]) {
     testWidgets(
-      'requested startup warning preempts undo without enabling saves at $size',
+      'startup warning stays available without enabling saves at $size',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -221,14 +216,10 @@ void main() {
           focalLength: 135,
         );
         map().onChanged(moved);
-        map().onMoveCompleted!(before);
         await tester.pumpAndSettle();
-        expect(find.text('Camera moved'), findsOneWidget);
-        expect(find.text(warning), findsNothing);
         await tester.tap(find.byTooltip('Session recovery warning'));
         await tester.pumpAndSettle();
         expect(find.text(warning), findsOneWidget);
-        expect(find.text('Camera moved'), findsNothing);
         expect(find.text('Retry'), findsNothing);
         expect(map().state, same(moved));
         expect(file.readAsStringSync(), checkpoint);
@@ -269,32 +260,26 @@ void main() {
         focalLength: 135,
       );
       map().onChanged(moved);
-      map().onMoveCompleted!(before);
       await tester.pump();
-      expect(find.text('Camera moved'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Session could not be saved. Check storage'),
         findsOneWidget,
       );
-      expect(find.text('Camera moved'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.byTooltip('Session recovery warning'), findsOneWidget);
       expect(map().state, same(moved));
       expect(store.file.readAsStringSync(), checkpoint);
       final latest = moved.copyWith(latitude: moved.latitude + 0.001);
       map().onChanged(latest);
-      map().onMoveCompleted!(moved);
       await tester.pumpAndSettle();
-      expect(find.text('Camera moved'), findsOneWidget);
       await tester.tap(find.byTooltip('Session recovery warning'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Session could not be saved. Check storage'),
         findsOneWidget,
       );
-      expect(find.text('Camera moved'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
       expect(map().state, same(latest));
       expect(store.file.readAsStringSync(), checkpoint);

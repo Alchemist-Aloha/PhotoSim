@@ -71,7 +71,6 @@ void main() {
           initialSession: AppSession(
             state: initial,
             cleanComposition: SavedPlan('Composition', initial).encode(),
-            mapGuideDismissed: true,
             mapZoom: 16,
           ),
         ),
