@@ -10,6 +10,7 @@ test('showcase works at desktop and phone sizes', async ({ page }, testInfo) => 
     }
   })
   await page.route('https://api.github.com/repos/Alchemist-Aloha/PhotoSim/releases/latest', (route) => route.fulfill({ json: { tag_name: 'v9.8.7' } }))
+  await page.route('https://www.youtube-nocookie.com/embed/Pr5gyFOHdGA**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>YouTube Embed</title>' }))
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Before you go')
   for (const [name, image] of [
@@ -22,6 +23,8 @@ test('showcase works at desktop and phone sizes', async ({ page }, testInfo) => 
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('img', { name: new RegExp(image) })).toBeVisible()
   }
+  const playVideo = page.getByRole('button', { name: /Play PhotoSim 30-second launch video/ })
+  await expect(playVideo).toBeVisible()
   await page.getByRole('link', { name: 'Get PhotoSim', exact: false }).click()
   await expect(page).toHaveURL(/#download$/)
   await expect(page.getByRole('link', { name: 'Download AppImage' })).toHaveAttribute('href', /\/v9\.8\.7\/PhotoSim-9\.8\.7-x86_64\.AppImage$/)
@@ -33,6 +36,8 @@ test('showcase works at desktop and phone sizes', async ({ page }, testInfo) => 
     await document.fonts.ready
   })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await playVideo.click()
+  await expect(page.locator('iframe[title="PhotoSim launch video"]')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/Pr5gyFOHdGA?autoplay=1&rel=0')
   await page.goto('/')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused()

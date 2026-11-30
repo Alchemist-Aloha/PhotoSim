@@ -72,7 +72,18 @@ img { display: block; max-width: 100%; height: auto; }
 }
 .intro-copy { margin-top: 32px; font-size: clamp(1.3rem, 1.85vw, 1.65rem); line-height: 1.4; color: var(--muted); }
 .intro-copy strong { color: #19191b; font-weight: 600; }
-.workflow-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 56px; margin-top: 56px; }
+.video-section { margin-top: 48px; }
+.video-frame { position: relative; aspect-ratio: 16 / 9; background: #131315; overflow: hidden; border: 1px solid var(--line); }
+.video-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.video-poster { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #131315; cursor: pointer; }
+.video-poster img { width: 100%; height: 100%; object-fit: cover; transition: transform 360ms var(--ease), opacity 220ms ease-out; }
+.video-poster:hover img { transform: scale(1.015); opacity: .92; }
+.video-play { position: absolute; inset: 0; margin: auto; width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; background: var(--copper); color: #fff; border: 2px solid #faf8f5; transition: background-color 180ms ease-out, transform 220ms var(--ease); }
+.video-play svg { transform: translateX(2px); }
+.video-poster:hover .video-play { background: #703721; transform: scale(1.06); }
+.video-poster:focus-visible { outline-offset: -5px; }
+.workflow-section { border-top: 1px solid var(--line); margin-top: 72px; padding-top: 64px; }
+.workflow-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 56px; margin-top: 40px; }
 .workflow-controls { position: sticky; top: 32px; align-self: start; }
 .steps { list-style: none; margin: 0 0 28px; padding: 0; }
 .steps li { border-top: 1px solid var(--line); }
@@ -99,28 +110,23 @@ img { display: block; max-width: 100%; height: auto; }
 a > span[aria-hidden='true'] { display: inline-block; transition: transform 200ms var(--ease); }
 a:hover > span[aria-hidden='true'] { transform: translate(2px, -2px); }
 a[href^='#']:hover > span[aria-hidden='true'] { transform: translateY(3px); }
-.small-note { margin-top: 13px; font-size: .95rem; color: var(--muted); line-height: 1.5; }
-/* Step changes pull focus: the old view blurs out fast, the new one sharpens in. On load the view resolves just after "lens" locks. */
+.small-note { margin-top: 14px; font-size: .95rem; color: var(--muted); line-height: 1.5; }
+/* Step changes pull focus: the old view blurs out fast, the new one sharpens in. */
 .desktop-screen { display: grid; overflow: hidden; background: #19191b; animation: rack-focus 900ms var(--ease) 700ms both; }
 .desktop-screen img { grid-area: 1 / 1; width: 100%; opacity: 0; filter: blur(14px); transform: scale(1.03); visibility: hidden; transition: opacity 240ms ease-out, filter 240ms ease-out, transform 240ms ease-out, visibility 0s 240ms; }
 .desktop-screen img.active { opacity: 1; filter: none; transform: none; visibility: visible; transition: opacity 360ms var(--ease), filter 560ms var(--ease), transform 560ms var(--ease); }
 @keyframes rack-focus { from { filter: blur(10px); } to { filter: none; } }
-.workspace-preview figcaption { display: flex; gap: 18px; justify-content: space-between; color: var(--muted); margin-top: 14px; font-size: .95rem; line-height: 1.4; }
-.platform-label { flex-shrink: 0; color: #19191b; font-weight: 600; }
-.location-note { display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); margin-top: 38px; padding: 18px 0; font-size: .95rem; color: var(--muted); }
-.android-section { margin-top: 64px; background: #19191b; color: #faf8f5; padding: 88px 0 75px; }
+.android-section { margin-top: 80px; background: #19191b; color: #faf8f5; padding: 88px 0 75px; }
 .android-layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 64px; align-items: center; }
 .android-copy p { color: #d2c5bb; font-size: 1.1rem; margin-top: 24px; }
 .android-copy .text-link { color: #ffb59a; }
 .text-link { display: inline-block; margin-top: 25px; font-size: 1.1rem; font-weight: 600; text-decoration: underline; }
-.android-copy .android-limit { color: #bdafa5; font-size: .9rem; }
 .android-section :focus-visible { outline-color: #ffb59a; }
 .phone-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 18px; }
 .phone-gallery figure:nth-child(2) { margin-top: 44px; }
 .phone-gallery figure:nth-child(3) { margin-top: 88px; }
 .phone-gallery a { display: block; }
 .phone-gallery img { border-radius: 14px; }
-.phone-gallery figcaption { margin-top: 14px; font-size: .95rem; color: #d2c5bb; }
 .field-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; padding-block: 96px; }
 .notes-copy p { color: var(--muted); margin-bottom: 20px; }
 .notes-copy .text-link { margin-top: 0; }
@@ -133,7 +139,7 @@ a[href^='#']:hover > span[aria-hidden='true'] { transform: translateY(3px); }
 .downloads article > p:not(.small-note) { margin: 8px 0 24px; color: var(--muted); max-width: 42ch; }
 .package-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 20px; }
 .package-links a { padding-block: 5px; }
-.release-note { font-size: .95rem; line-height: 1.6; color: var(--muted); margin: 40px 0 64px; max-width: 85ch; }
+.release-links { display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 1rem; margin: 40px 0 64px; }
 .site-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; padding-block: 28px; border-top: 1px solid var(--line); }
 .site-footer p { flex: 1; font-size: 1rem; color: var(--muted); }
 .site-footer > a:not(.brand) { font-size: .95rem; padding-block: 10px; }
@@ -156,17 +162,17 @@ a[href^='#']:hover > span[aria-hidden='true'] { transform: translateY(3px); }
   .intro h1 { font-size: clamp(2.6rem, 10.4vw, 4rem); line-height: 1; }
   .intro-copy { font-size: 1.25rem; margin-top: 22px; }
   .desktop-break { display: none; }
-  .workflow-layout { grid-template-columns: 1fr; gap: 28px; margin-top: 30px; }
+  .video-section { margin-top: 28px; }
+  .video-frame { margin-inline: -20px; border-inline: 0; }
+  .video-play { width: 62px; height: 62px; }
+  .workflow-section { margin-top: 44px; padding-top: 40px; }
+  .workflow-layout { grid-template-columns: 1fr; gap: 28px; margin-top: 26px; }
   .workflow-controls { position: static; }
   .desktop-screen { margin-inline: -20px; }
-  .workspace-preview figcaption { margin-top: 12px; }
   .steps { margin-bottom: 22px; }
   .steps button { padding: 17px 0; }
   .step-description { margin-top: 9px; }
-  .workflow-controls .small-note { display: inline-block; margin: 0 0 0 14px; font-size: .85rem; max-width: 15ch; vertical-align: middle; }
-  .workspace-preview figcaption { flex-direction: column; gap: 4px; }
-  .location-note { flex-direction: column; gap: 4px; margin-top: 26px; }
-  .android-section { margin-top: 38px; padding-block: 50px; }
+  .android-section { margin-top: 48px; padding-block: 50px; }
   .android-layout { grid-template-columns: 1fr; gap: 38px; }
   .android-copy { max-width: 60ch; }
   /* Swipeable strip: three phones side by side, each large enough to read. */
@@ -177,7 +183,7 @@ a[href^='#']:hover > span[aria-hidden='true'] { transform: translateY(3px); }
   .download-heading { display: block; }
   .download-heading p { margin-top: 20px; }
   .downloads { grid-template-columns: 1fr; gap: 35px; margin-top: 32px; }
-  .release-note { margin-block: 32px 40px; }
+  .release-links { margin-block: 32px 44px; }
   .site-footer { gap: 14px 22px; }
   .site-footer p { flex-basis: calc(100% - 120px); }
 }

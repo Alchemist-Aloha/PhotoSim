@@ -16,6 +16,9 @@ onMounted(async () => {
   }
 })
 const asset = (path) => `${import.meta.env.BASE_URL}${path}`
+const videoId = 'Pr5gyFOHdGA'
+const videoEmbedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`
+const videoPlaying = ref(false)
 const activeStep = ref(0)
 const steps = [
   {
@@ -23,21 +26,18 @@ const steps = [
     description: 'Drop a camera on the map, aim it, and choose your sensor and lens.',
     screen: 'map',
     alt: 'PhotoSim on Linux: Yosemite map with a camera field-of-view wedge and Sun and Moon bearings.',
-    caption: 'Start on the map—your camera position and lens carry straight into the 3D view.',
   },
   {
     title: 'Preview the view',
     description: 'Look through your lens over real terrain, and scrub through time to watch the sky and light shift.',
     screen: 'preview',
     alt: 'PhotoSim on Linux: a 3D Yosemite terrain preview with a 24 mm camera frame and optics controls.',
-    caption: 'Real elevation and satellite imagery framed by your lens. Lighting and clouds are approximate.',
   },
   {
     title: 'Check the calendar',
     description: 'See which nights work best for the Milky Way, then save your plan or export a PNG.',
     screen: 'calendar',
     alt: 'PhotoSim on Linux: June 2026 night calendar with astronomical observing scores and source information.',
-    caption: 'Night-sky scores factor in moonlight, darkness, light pollution, and an optional forecast.',
   },
 ]
 </script>
@@ -50,6 +50,7 @@ const steps = [
       PhotoSim
     </a>
     <nav aria-label="Main navigation">
+      <a href="#demo">Video</a>
       <a href="#workflow">How it works</a>
       <a href="#android">Android</a>
       <a :href="repository">Source <span aria-hidden="true">↗</span></a>
@@ -57,9 +58,46 @@ const steps = [
   </header>
 
   <main id="main">
-    <section id="workflow" class="intro page-width" aria-labelledby="intro-title">
+    <section class="intro page-width" aria-labelledby="intro-title">
       <h1 id="intro-title">Before you go,<br /><span class="intro-accent">see what your <span class="lens">lens</span> will see.</span></h1>
       <p class="intro-copy"><strong>A free, open-source photography planner for Linux and Android.</strong><br class="desktop-break" /> Check sightlines over real terrain and time the Sun, Moon, and Milky Way.</p>
+    </section>
+
+    <section id="demo" class="video-section page-width" aria-label="PhotoSim launch video">
+      <div class="video-frame">
+        <iframe
+          v-if="videoPlaying"
+          :src="videoEmbedUrl"
+          title="PhotoSim launch video"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        />
+        <button
+          v-else
+          type="button"
+          class="video-poster"
+          aria-label="Play PhotoSim 30-second launch video"
+          @click="videoPlaying = true"
+        >
+          <img
+            :src="asset('video-cover.jpg')"
+            alt="PhotoSim 30-second launch video cover showing Yosemite sunset, Milky Way, and map field-of-view"
+            width="1280"
+            height="720"
+            fetchpriority="high"
+          />
+          <span class="video-play" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" focusable="false">
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" fill="currentColor" />
+            </svg>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section id="workflow" class="workflow-section page-width" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Three workspaces, one shared camera.</h2>
       <div class="workflow-layout">
         <div class="workflow-controls">
           <ol class="steps" aria-label="Explore the photography workflow">
@@ -79,9 +117,8 @@ const steps = [
             </li>
           </ol>
           <a class="button" href="#download">Get PhotoSim <span aria-hidden="true">↓</span></a>
-          <p class="small-note">Free and open source. No account or API key.</p>
         </div>
-        <figure id="workspace-preview" class="workspace-preview">
+        <div id="workspace-preview" class="workspace-preview">
           <div class="desktop-screen">
             <img
               v-for="(step, index) in steps"
@@ -91,18 +128,10 @@ const steps = [
               :alt="step.alt"
               width="1259"
               height="1021"
-              fetchpriority="high"
+              loading="lazy"
             />
           </div>
-          <figcaption aria-live="polite">
-            <span class="platform-label">Linux workspace</span>
-            <span>{{ steps[activeStep].caption }}</span>
-          </figcaption>
-        </figure>
-      </div>
-      <div class="location-note">
-        <span>Camera, lens, and time stay synced across every tab.</span>
-        <span>Shown: Yosemite Valley · 37.744° N, 119.590° W</span>
+        </div>
       </div>
     </section>
 
@@ -113,14 +142,12 @@ const steps = [
           <p>Use the map, 3D terrain preview, and night calendar on Android with a touch-friendly layout.</p>
           <p>Drag to aim, pinch to zoom your focal length, and tuck the controls away when you just want to look at the frame.</p>
           <a class="text-link" href="#download">Get the Android APK <span aria-hidden="true">↓</span></a>
-          <p class="android-limit">Android 10+ · Requires a compatible GPU.<br />Screenshots taken on an Android emulator.</p>
         </div>
         <div class="phone-gallery">
-          <figure v-for="(screen, index) in ['map', 'preview', 'calendar']" :key="screen">
+          <figure v-for="screen in ['map', 'preview', 'calendar']" :key="screen">
             <a :href="asset(`screenshots/android-${screen}.png`)" :aria-label="`View full-size Android ${screen} screenshot`">
               <img :src="asset(`screenshots/android-${screen}.png`)" :alt="`PhotoSim Android ${screen === 'preview' ? '3D terrain preview' : screen === 'calendar' ? 'night calendar' : 'Yosemite camera map'}`" width="1080" height="2400" loading="lazy" />
             </a>
-            <figcaption>{{ ['Place the camera', 'Check the frame', 'Pick a night'][index] }}</figcaption>
           </figure>
         </div>
       </div>
@@ -149,7 +176,7 @@ const steps = [
             <a :href="file('x86_64.deb')">Debian / Ubuntu (.deb)</a>
             <a :href="file('x86_64.pkg.tar.zst')">Arch (.pkg.tar.zst)</a>
           </div>
-          <p class="small-note">x86_64 · glibc 2.39+, GTK 3, and a compatible GPU.<br />For the AppImage, mark it executable and run.</p>
+          <p class="small-note">x86_64 · glibc 2.39+ · GTK 3</p>
         </article>
         <article>
           <h3>Android</h3>
@@ -159,10 +186,13 @@ const steps = [
             <a :href="file('armeabi-v7a.apk')">ARMv7 APK</a>
             <a :href="file('x86_64.apk')">x86_64 APK</a>
           </div>
-          <p class="small-note">Android 10+ · Sideloaded APK (not on Google Play).<br />Allow installs from your browser or file manager when prompted.</p>
+          <p class="small-note">Android 10+ · Sideloaded APK</p>
         </article>
       </div>
-      <p class="release-note">Screenshots are from a development build, so the v{{ version }} release may look slightly different. <a :href="`${repository}/releases`">All releases & checksums</a> · <a :href="`${repository}/blob/main/docs/releases.md`">Install & build notes</a></p>
+      <div class="release-links">
+        <a :href="`${repository}/releases`">All releases & checksums</a>
+        <a :href="`${repository}/blob/main/docs/releases.md`">Install & build notes</a>
+      </div>
     </section>
   </main>
 
